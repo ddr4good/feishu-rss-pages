@@ -1,0 +1,77 @@
+name: fetch-feishu-rss
+
+# 飞书文档 -> 静态 RSS：定时抓取，生成 feed 后部署到 GitHub Pages。
+# 触发：每小时一次（cron 分钟位固定，GitHub 调度本身有 5-15 分钟抖动，无法精确到分钟）
+#      + 手动 Run workflow。注意：不要加 push 触发，否则回写 state.json 会自循环。
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # 回写 data/state.json（跨次运行的持久化）
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fetch-feishu-rss
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SITE_URL: https://ddr4good.github.io/feishu-rss-pages
+      FEED_TITLE: 飞书文档更新
+      FEED_LINK: https://www.feishu.cn/
+      # 密钥全部走 Secrets，绝不写进仓库；没配就按匿名方式抓，失败会保留旧内容并记进 status.json
+      FEISHU_COOKIE: ${{ secrets.FEISHU_COOKIE }}
+      FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+      FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      # 朗读默认关：先跑通抓取 + feed + Pages，再把这里改成 true 试音频
+      # 音频上限见 fetch.mjs：最多保留最近 10 个 mp3、总共 100MB，超了自动删旧的
+      TTS_ENABLED: "false"
+      TTS_VOICE: zh-CN-XiaoxiaoNeural
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Fetch Feishu docs and build static site
+        run: node scripts/fetch.mjs
+
+      - name: Commit state back (persistence across runs)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || git commit -m "chore: update feed state [skip ci]"
+          git push
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
