@@ -1,0 +1,1 @@
+{"dependencies":{"@andresaya/edge-tts":"^1.9.1"},"description":"飞书文档 -> 静态 RSS：GitHub Actions 定时抓取 + Pages 静态托管","engines":{"node":">=22"},"name":"feishu-rss-pages","private":true,"scripts":{"fetch":"node scripts/fetch.mjs","test":"node scripts/fetch.mjs --fixture test/fixtures/sample.html"},"type":"module","version":"0.1.0"}
