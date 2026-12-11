@@ -34,6 +34,8 @@ jobs:
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      INGEST_URL: https://ryqds5ou-express-feishu-rss.apps-6.websson.cloud
+      INGEST_KEY: ${{ secrets.INGEST_KEY }}
       # 朗读默认关：先跑通抓取 + feed + Pages，再把这里改成 true 试音频
       # 音频上限见 fetch.mjs：最多保留最近 10 个 mp3、总共 100MB，超了自动删旧的
       TTS_ENABLED: "false"
