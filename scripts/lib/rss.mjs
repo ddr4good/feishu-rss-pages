@@ -39,17 +39,22 @@ export function documentLink(docId) {
 /**
  * 组装 RSS 2.0。
  * items: [{ docToken, feishuDocId, title, revision, contentHash, content, updatedAt }]
+ * 元数据-only：没有 content/html 的 item 不输出 content:encoded；
+ * 有 readerUrl 时 <link> 指向 Uppcoder 阅读页，否则回落飞书原文链接。
  */
 export function buildFeed({ title, link, description, items, now = Date.now(), selfUrl = '' }) {
   const lastBuild = items.length > 0 ? Math.max(...items.map((item) => item.updatedAt ?? now)) : now;
   const itemXml = items
     .map((item) => {
-      const itemLink = documentLink(item.feishuDocId || item.docToken);
+      const itemLink = item.readerUrl || documentLink(item.feishuDocId || item.docToken);
       const guid = `${item.docToken}-${item.contentHash}`;
-      const bodyHtml = item.html ?? contentToHtml(item.content);
+      const bodyHtml = item.html ?? (item.content ? contentToHtml(item.content) : '');
       const summaryHtml = item.summaryHtml
         ? `<blockquote><p><strong>核心要点</strong></p>\n${item.summaryHtml}</blockquote>\n`
         : '';
+      const encoded = summaryHtml || bodyHtml
+        ? `      <content:encoded>${cdata(summaryHtml + bodyHtml)}</content:encoded>`
+        : null;
       const enclosure = item.enclosure
         ? `      <enclosure url="${escapeXml(item.enclosure.url)}" length="${Number(item.enclosure.length) || 0}" type="${escapeXml(item.enclosure.type || 'audio/mpeg')}"/>`
         : null;
@@ -59,7 +64,7 @@ export function buildFeed({ title, link, description, items, now = Date.now(), s
         `      <link>${escapeXml(itemLink)}</link>`,
         `      <guid isPermaLink="false">${escapeXml(guid)}</guid>`,
         `      <pubDate>${toRfc822(item.updatedAt ?? now)}</pubDate>`,
-        `      <content:encoded>${cdata(summaryHtml + bodyHtml)}</content:encoded>`,
+        ...(encoded ? [encoded] : []),
         ...(enclosure ? [enclosure] : []),
         '    </item>',
       ].join('\n');
